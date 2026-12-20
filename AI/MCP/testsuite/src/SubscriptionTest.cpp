@@ -580,6 +580,15 @@ void SubscriptionTest::testListenRefused()
 		assertTrue(!refused.full);
 	}
 
+	// A notifications object held by value is refused with INVALID_PARAMS.
+	{
+		Object::Ptr pParams = new Object;
+		pParams->set("notifications", Object());
+		const Server::ListenResult refused = server.listen(request(Id(4), "subscriptions/listen", pParams), RequestContext(), inbox.sink());
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(refused.reply));
+		assertTrue(refused.subscription == 0);
+	}
+
 	// A request that is none of this revision is refused as any other.
 	Server::ListenResult outcome = server.listen(parse("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"subscriptions/listen\",\"params\":{\"notifications\":{}}}"), RequestContext(), inbox.sink());
 	assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(outcome.reply));

@@ -34,6 +34,7 @@ public:
 	void testHeaderAnnotations();
 	void testToolResultForms();
 	void testToolResultFromObject();
+	void testObjectByValueRefused();
 
 	void setUp() override;
 	void tearDown() override;

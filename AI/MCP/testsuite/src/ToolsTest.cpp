@@ -609,6 +609,82 @@ void ToolsTest::testToolResultFromObject()
 }
 
 
+void ToolsTest::testObjectByValueRefused()
+{
+	Server server;
+	buildServer(server);
+	server.registerPromptCompleter("p",
+		[](const std::string&, const std::string&, const std::map<std::string, std::string>&, const RequestContext&)
+		{
+			return std::vector<std::string>();
+		});
+
+	// params held by value must be refused with INVALID_PARAMS, not read as absent.
+	{
+		Object::Ptr pReq = Request::make(Id(1), "tools/list");
+		pReq->set("params", Object());
+		const Object::Ptr pReply = server.handle(pReq);
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(pReply));
+		assertEqual(std::string("The params must be an object"), pReply->getObject("error")->getValue<std::string>("message"));
+	}
+
+	// _meta.clientCapabilities held by value must be refused with INVALID_PARAMS.
+	{
+		Object::Ptr pReq = request(Id(2), "tools/list");
+		MCPTest::metaOf(pReq)->set(Poco::AI::MCP::META_CLIENT_CAPABILITIES, Object());
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(server.handle(pReq)));
+	}
+
+	// inputResponses held by value must be refused with INVALID_PARAMS, not INTERNAL_ERROR.
+	{
+		Object::Ptr pParams = new Object;
+		pParams->set("name", "echo");
+		pParams->set("inputResponses", Object());
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(server.handle(request(Id(3), "tools/call", pParams))));
+	}
+
+	// An entry of inputResponses held by value must be refused with INVALID_PARAMS.
+	{
+		Object::Ptr pResponses = new Object;
+		pResponses->set("ask", Object());
+		Object::Ptr pParams = new Object;
+		pParams->set("name", "echo");
+		pParams->set("inputResponses", pResponses);
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(server.handle(request(Id(4), "tools/call", pParams))));
+	}
+
+	// completion/complete members held by value must be refused with INVALID_PARAMS, not INTERNAL_ERROR.
+	{
+		Object::Ptr pParams = new Object;
+		pParams->set("ref", Object());
+		pParams->set("argument", parse("{\"name\":\"a\",\"value\":\"v\"}"));
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(server.handle(request(Id(5), "completion/complete", pParams))));
+	}
+	{
+		Object::Ptr pParams = new Object;
+		pParams->set("ref", parse("{\"type\":\"ref/prompt\",\"name\":\"p\"}"));
+		pParams->set("argument", Object());
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(server.handle(request(Id(6), "completion/complete", pParams))));
+	}
+	{
+		Object::Ptr pParams = new Object;
+		pParams->set("ref", parse("{\"type\":\"ref/prompt\",\"name\":\"p\"}"));
+		pParams->set("argument", parse("{\"name\":\"a\",\"value\":\"v\"}"));
+		pParams->set("context", Object());
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(server.handle(request(Id(7), "completion/complete", pParams))));
+	}
+	{
+		Object::Ptr pContext = new Object;
+		pContext->set("arguments", Object());
+		Object::Ptr pParams = new Object;
+		pParams->set("ref", parse("{\"type\":\"ref/prompt\",\"name\":\"p\"}"));
+		pParams->set("argument", parse("{\"name\":\"a\",\"value\":\"v\"}"));
+		pParams->set("context", pContext);
+		assertEqual(code(ErrorCode::INVALID_PARAMS), errorCode(server.handle(request(Id(8), "completion/complete", pParams))));
+	}
+}
+
+
 void ToolsTest::setUp()
 {
 }
@@ -636,6 +712,7 @@ CppUnit::Test* ToolsTest::suite()
 	CppUnit_addTest(pSuite, ToolsTest, testHeaderAnnotations);
 	CppUnit_addTest(pSuite, ToolsTest, testToolResultForms);
 	CppUnit_addTest(pSuite, ToolsTest, testToolResultFromObject);
+	CppUnit_addTest(pSuite, ToolsTest, testObjectByValueRefused);
 
 	return pSuite;
 }
